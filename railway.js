@@ -50,9 +50,9 @@ async function createProject(token,workspaceId,name){
   const d=await gql(token,"account",`mutation($input:ProjectCreateInput!){projectCreate(input:$input){id name}}`,{input:{workspaceId,name}});
   return d.projectCreate;
 }
-async function createService(token,projectId,name){
+async function createService(token,projectId,name,image){
   const d=await gql(token,"account",`mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}`,{
-    input:{projectId,name,source:{image:"ghcr.io/santosanro995-ai/icodevps:latest"}}
+    input:{projectId,name,source:{image}}
   });
   return d.serviceCreate;
 }

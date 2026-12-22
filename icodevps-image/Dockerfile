@@ -1,9 +1,16 @@
-FROM lscr.io/linuxserver/openssh-server:latest
+ARG BASE_IMAGE=debian:12-slim
+FROM ${BASE_IMAGE}
 
-RUN apk add --no-cache htop sudo \
-    && mkdir -p /etc/sudoers.d \
-    && printf 'icode ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/icode \
-    && chmod 440 /etc/sudoers.d/icode
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssh-server sudo bash htop procps iproute2 iputils-ping \
+    curl wget nano vim ca-certificates tzdata passwd \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY icodevps.sh /etc/profile.d/icodevps.sh
-RUN chmod 755 /etc/profile.d/icodevps.sh
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod 755 /entrypoint.sh \
+    && mkdir -p /run/sshd /root/.ssh \
+    && touch /root/.bashrc
+
+EXPOSE 2222
+ENTRYPOINT ["/entrypoint.sh"]

@@ -25,25 +25,29 @@ async function api(req,res,url){
   const projectId=String(b.projectId||""),environmentId=String(b.environmentId||"");
   const name=String(b.name||"ICODEDEVS-VPS").trim().slice(0,60);
   const password=String(b.password||"");
-  const port=Number(b.sshPort||22);
+  const os=String(b.os||"debian12");
+  const images={
+   debian12:"ghcr.io/santosanro995-ai/icodevps:debian12",
+   ubuntu2204:"ghcr.io/santosanro995-ai/icodevps:ubuntu2204",
+   ubuntu2404:"ghcr.io/santosanro995-ai/icodevps:ubuntu2404"
+  };
+  const image=images[os];
+  if(!image)return send(res,400,{error:"Pilihan OS tidak valid."});
+  const port=2222;
   if(!projectId||!environmentId)return send(res,400,{error:"Pilih project dan environment terlebih dahulu."});
   if(!/^[A-Za-z0-9!@#$%^&*()_+=.-]{12,64}$/.test(password))return send(res,400,{error:"Password wajib 12–64 karakter dan memakai karakter yang didukung."});
   if(port<1||port>65535)return send(res,400,{error:"Port SSH tidak valid."});
   // Deploy a prebuilt SSH-enabled LinuxServer OpenSSH container.
-  const service=await R.createService(s.token,projectId,name);
+  const service=await R.createService(s.token,projectId,name,image);
   const envs={
-   USER_NAME:"icode",
-   USER_PASSWORD:password,
-   PASSWORD_ACCESS:"true",
-   SUDO_ACCESS:"true",
-   PUID:"1000",
-   PGID:"1000",
+   ROOT_PASSWORD:password,
+   
    TZ:"Asia/Jakarta"
   };
   for(const [key,value] of Object.entries(envs)){
    await R.upsertVariable(s.token,projectId,service.id,environmentId,key,value);
   }
-  const record={id:crypto.randomUUID(),serviceId:service.id,serviceName:service.name||name,projectId,environmentId,username:"icode",password,host:null,port:null,applicationPort:2222,status:"DEPLOYING",createdAt:new Date().toISOString(),note:"SSH container dibuat. Deploy dan pembuatan TCP Proxy sedang diproses."};
+  const record={id:crypto.randomUUID(),serviceId:service.id,serviceName:service.name||name,projectId,environmentId,username:"root",password,os,host:null,port:null,applicationPort:2222,status:"DEPLOYING",createdAt:new Date().toISOString(),note:"SSH container dibuat. Deploy dan pembuatan TCP Proxy sedang diproses."};
   instances.set(record.id,record);
   await R.deploy(s.token,service.id,environmentId);
   try{
@@ -72,7 +76,7 @@ async function api(req,res,url){
  if(req.method==="POST"&&url==="/api/vps/tcp-proxy"){
   const s=auth(),b=await body(req),v=instances.get(String(b.id||""));
   if(!v)return send(res,404,{error:"VPS tidak ditemukan"});
-  const port=Number(b.applicationPort||22);
+  const port=Number(v.applicationPort||2222);
   const result=await R.tcpProxy(s.token,v.serviceId,v.environmentId,port);
   v.host=result?.tcpProxyCreate?.domain||null;
   v.port=result?.tcpProxyCreate?.proxyPort||null;
